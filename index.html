@@ -1,0 +1,1111 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#1b4332">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black">
+  <meta name="apple-mobile-web-app-title" content="G1記録帳">
+  <title>中央G1競馬記録帳</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="icon-192.png">
+  <style>
+    :root {
+      --green:       #1b4332;
+      --green-mid:   #2d6a4f;
+      --green-light: #40916c;
+      --gold:        #c9a84c;
+      --gold-light:  #f4d58d;
+      --bg:          #f7f4ec;
+      --white:       #ffffff;
+      --border:      #d6cdb5;
+      --text:        #2c2c2c;
+      --muted:       #6b6b6b;
+      --red:         #9b2226;
+      --sw: 210px;
+      --hh: 84px;
+    }
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { height: 100%; }
+    body {
+      font-family: 'Hiragino Sans','Hiragino Kaku Gothic ProN','Yu Gothic UI',Meiryo,sans-serif;
+      background: var(--bg); color: var(--text); font-size: 14px; line-height: 1.5;
+    }
+
+    /* ── HEADER ── */
+    header {
+      position: fixed; top: 0; left: 0; right: 0; z-index: 100;
+      background: var(--green); box-shadow: 0 2px 8px rgba(0,0,0,.35);
+    }
+    .h-top { display: flex; align-items: center; gap: 8px; padding: 7px 14px; }
+    .hamburger {
+      display: none; background: none; border: none; color: #fff;
+      font-size: 22px; cursor: pointer; padding: 2px 6px;
+    }
+    .app-title { flex: 1; font-size: 15px; font-weight: bold; color: var(--gold-light); }
+    .h-btns { display: flex; gap: 6px; }
+    nav { display: flex; background: var(--green-mid); border-top: 1px solid rgba(255,255,255,.12); }
+    nav button {
+      flex: 1; padding: 8px 4px; background: none; border: none;
+      color: rgba(255,255,255,.75); font-size: 13px; cursor: pointer;
+      border-bottom: 3px solid transparent; transition: all .15s;
+    }
+    nav button.active { color:#fff; border-bottom-color:var(--gold); background:rgba(255,255,255,.1); font-weight:bold; }
+    nav button:hover:not(.active) { background:rgba(255,255,255,.07); color:#fff; }
+
+    /* ── LAYOUT ── */
+    .app-body { display: flex; margin-top: var(--hh); height: calc(100vh - var(--hh)); }
+    .sb-overlay { display: none; position: fixed; inset: 0; z-index: 90; background: rgba(0,0,0,.45); }
+
+    /* ── SIDEBAR ── */
+    .sidebar {
+      width: var(--sw); min-width: var(--sw);
+      background: var(--white); border-right: 1px solid var(--border);
+      display: flex; flex-direction: column; overflow: hidden; z-index: 95;
+    }
+    .sb-head {
+      background: var(--green); color: #fff;
+      padding: 7px 10px; font-size: 12px; font-weight: bold;
+      display: flex; justify-content: space-between; align-items: center; flex-shrink: 0;
+    }
+    .race-list { overflow-y: auto; flex: 1; }
+    .race-item {
+      padding: 8px 10px; cursor: pointer;
+      border-bottom: 1px solid #f0ebd8;
+      display: flex; align-items: center; gap: 5px; transition: background .1s;
+    }
+    .race-item:hover { background: #f5f0e0; }
+    .race-item.active { background: #e6f0ea; border-left: 3px solid var(--green); }
+    .ri-name { font-size: 12px; flex: 1; }
+    .gbadge {
+      font-size: 10px; padding: 1px 5px; background: var(--gold); color: #fff;
+      border-radius: 3px; white-space: nowrap; font-weight: bold;
+    }
+    .gbadge.jg1 { background: #6d4c41; }
+
+    /* ── MAIN ── */
+    .main-content { flex: 1; overflow-y: auto; padding: 14px; }
+
+    /* ── CARDS ── */
+    .card { background: var(--white); border: 1px solid var(--border); border-radius: 6px; margin-bottom: 14px; overflow: hidden; }
+    .card-head {
+      background: var(--green); color: #fff; padding: 8px 12px;
+      font-weight: bold; font-size: 13px;
+      display: flex; justify-content: space-between; align-items: center;
+    }
+    .card-body { padding: 12px; }
+    .card-flush { padding: 0; }
+
+    /* ── BUTTONS ── */
+    .btn {
+      padding: 6px 13px; border: none; border-radius: 4px; cursor: pointer;
+      font-size: 13px; display: inline-flex; align-items: center; gap: 4px;
+      transition: opacity .15s; white-space: nowrap; font-family: inherit;
+    }
+    .btn:hover { opacity: .82; } .btn:active { opacity: .65; }
+    .btn-pri  { background: var(--green); color: #fff; }
+    .btn-gold { background: var(--gold);  color: #fff; }
+    .btn-red  { background: var(--red);   color: #fff; }
+    .btn-out  { background: #fff; color: var(--green); border: 1px solid var(--green); }
+    .btn-gh   { background: rgba(255,255,255,.18); color: #fff; border: 1px solid rgba(255,255,255,.3); }
+    .btn-sm   { padding: 3px 9px; font-size: 12px; }
+    .btn-xs   { padding: 2px 6px; font-size: 11px; border-radius: 3px; }
+
+    /* ── FORMS ── */
+    .f-row  { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
+    .f-grp  { display: flex; flex-direction: column; gap: 3px; }
+    .f-grp label { font-size: 11px; font-weight: bold; color: var(--muted); }
+    .f-grp input, .f-grp select, .f-grp textarea {
+      padding: 7px 9px; border: 1px solid var(--border); border-radius: 4px;
+      font-size: 14px; font-family: inherit; background: #fff; min-height: 36px;
+    }
+    .f-grp input:focus, .f-grp select:focus, .f-grp textarea:focus {
+      outline: none; border-color: var(--green-light);
+      box-shadow: 0 0 0 2px rgba(64,145,108,.15);
+    }
+    .place-sec { border: 1px solid var(--border); border-radius: 6px; padding: 10px; margin-bottom: 10px; }
+    .place-hd  { font-weight: bold; font-size: 13px; margin-bottom: 8px; padding-bottom: 5px; border-bottom: 2px solid var(--border); }
+    .p1 .place-hd { color:#8b6914; border-color:var(--gold); }
+    .p2 .place-hd { color:#666;    border-color:#bbb; }
+    .p3 .place-hd { color:#7d4a1e; border-color:#cd7f32; }
+
+    /* ── TABLES ── */
+    .tbl-w { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+    table  { width: 100%; border-collapse: collapse; font-size: 12px; white-space: nowrap; }
+    thead th {
+      background: var(--green); color: #fff;
+      padding: 6px 8px; text-align: center; font-weight: normal; font-size: 11px;
+    }
+    tbody td { padding: 5px 8px; border-bottom: 1px solid #f0ebd8; text-align: center; vertical-align: middle; }
+    tbody tr:hover td { background: #f8f4e8; }
+    .r1 td { background: #fffde6; } .r1:hover td { background: #fff8c8; }
+    .r2 td { background: #fafafa; } .r2:hover td { background: #f2f2f2; }
+    .r3 td { background: #fff5ec; } .r3:hover td { background: #ffe8d2; }
+    .tl { text-align: left !important; }
+    .tb { font-weight: bold; }
+    .tn { white-space: nowrap; }
+    .tw { white-space: normal; max-width: 150px; }
+
+    /* ── MISC ── */
+    .pg-title { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+    .pg-title h2 { font-size: 17px; }
+    .pg-btns { display: flex; gap: 7px; flex-wrap: wrap; }
+    .search-bar { display: flex; gap: 8px; margin-bottom: 12px; }
+    .search-bar input { flex: 1; padding: 7px 12px; border: 1px solid var(--border); border-radius: 20px; font-size: 13px; }
+    .search-bar input:focus { outline: none; border-color: var(--green-light); }
+    .yr-sel { display: flex; align-items: center; gap: 8px; margin-bottom: 14px; flex-wrap: wrap; }
+    .yr-sel input[type=number] { width: 84px; padding: 6px 8px; text-align: center; border: 1px solid var(--border); border-radius: 5px; font-size: 18px; font-weight: bold; }
+    .yr-label { font-size: 20px; font-weight: bold; color: var(--green); }
+    .empty { text-align: center; padding: 30px; color: var(--muted); font-size: 13px; }
+    .loading { text-align: center; padding: 50px; color: var(--muted); }
+    .toast {
+      position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%);
+      background: var(--green); color: #fff; padding: 9px 20px; border-radius: 20px;
+      font-size: 13px; z-index: 999; white-space: nowrap;
+      opacity: 0; transition: opacity .3s; pointer-events: none;
+    }
+    .toast.show { opacity: 1; }
+    .gtag { display: inline-block; padding: 2px 7px; border-radius: 3px; font-size: 11px; font-weight: bold; }
+    .g1tag  { background:#c9a84c22; color:#8b6914; border:1px solid #c9a84c55; }
+    .jg1tag { background:#6d4c4122; color:#4e342e; border:1px solid #6d4c4155; }
+    .lnk { background: none; border: none; color: var(--green-light); cursor: pointer; font-size: 12px; text-decoration: underline; font-family: inherit; }
+
+    /* ── PWA INSTALL BANNER ── */
+    #pwa-install {
+      display: none; position: fixed; bottom: 0; left: 0; right: 0; z-index: 300;
+      background: #fff; border-top: 3px solid var(--gold);
+      box-shadow: 0 -4px 16px rgba(0,0,0,.18);
+      padding: 12px 16px; align-items: center; gap: 10px; flex-wrap: wrap;
+    }
+    #pwa-install.show { display: flex; }
+    .pwa-icon { font-size: 28px; flex-shrink: 0; }
+    .pwa-text { flex: 1; min-width: 160px; }
+    .pwa-text strong { display: block; font-size: 14px; color: var(--green); }
+    .pwa-text span   { font-size: 12px; color: var(--muted); }
+    .pwa-btns { display: flex; gap: 8px; }
+
+    /* ── PWA UPDATE BANNER ── */
+    #pwa-update {
+      display: none; position: fixed; top: var(--hh); left: 0; right: 0; z-index: 200;
+      background: var(--gold); color: #fff; padding: 9px 16px;
+      align-items: center; justify-content: space-between; gap: 8px; font-size: 13px;
+      box-shadow: 0 2px 8px rgba(0,0,0,.2);
+    }
+    #pwa-update.show { display: flex; }
+
+    /* ── OFFLINE ── */
+    #offline-bar {
+      display: none; position: fixed; top: var(--hh); left: 0; right: 0; z-index: 199;
+      background: #555; color: #fff; text-align: center; padding: 5px; font-size: 12px;
+    }
+    body.offline #offline-bar { display: block; }
+
+    /* ── MODAL ── */
+    .modal-ov {
+      display: none; position: fixed; inset: 0; z-index: 200;
+      background: rgba(0,0,0,.55); justify-content: center; align-items: flex-start;
+      padding: 14px; overflow-y: auto;
+    }
+    .modal-ov.show { display: flex; }
+    .modal {
+      background: var(--white); border-radius: 8px;
+      width: 100%; max-width: 680px; overflow: hidden; margin: auto;
+    }
+    .modal-hd {
+      background: var(--green); color: #fff; padding: 11px 16px;
+      display: flex; justify-content: space-between; align-items: center;
+      font-weight: bold; font-size: 14px;
+    }
+    .modal-x { background: none; border: none; color: #fff; font-size: 20px; cursor: pointer; }
+    .modal-bd { padding: 16px; max-height: 72vh; overflow-y: auto; }
+    .modal-ft { padding: 11px 16px; border-top: 1px solid var(--border); display: flex; justify-content: flex-end; gap: 8px; }
+
+    /* ── MOBILE ── */
+    @media (max-width: 700px) {
+      .hamburger { display: block; }
+      .sidebar { position: fixed; top: 0; left: 0; bottom: 0; transform: translateX(-100%); transition: transform .25s; z-index: 95; }
+      .sidebar.open { transform: translateX(0); }
+      .sb-overlay.show { display: block; }
+      .main-content { padding: 10px; }
+      .h-top { padding: 6px 10px; }
+      .app-title { font-size: 13px; }
+      .h-btns .btn { font-size: 11px; padding: 4px 8px; }
+      #pwa-install { padding-bottom: max(12px, env(safe-area-inset-bottom)); }
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="h-top">
+    <button class="hamburger" id="hamburgerBtn" aria-label="メニュー">☰</button>
+    <div class="app-title">🐎 中央G1競馬記録帳</div>
+    <div class="h-btns">
+      <button class="btn btn-gold btn-sm" onclick="App.exportJSON()">💾 エクスポート</button>
+      <button class="btn btn-gh   btn-sm" onclick="App.importJSON()">📂 インポート</button>
+    </div>
+  </div>
+  <nav>
+    <button id="nav-races"  class="active" onclick="App.showView('races')">レース記録</button>
+    <button id="nav-year"   onclick="App.showView('year')">年度一覧</button>
+    <button id="nav-awards" onclick="App.showView('awards')">表彰馬一覧</button>
+  </nav>
+</header>
+
+<div class="sb-overlay" id="sbOverlay" onclick="App.closeSidebar()"></div>
+
+<div class="app-body">
+  <aside class="sidebar" id="sidebar">
+    <div class="sb-head">
+      <span>G1レース一覧</span>
+      <button class="btn btn-gh btn-xs" onclick="App.addRaceDialog()">＋追加</button>
+    </div>
+    <div class="race-list" id="raceList"></div>
+  </aside>
+  <main class="main-content" id="mainContent">
+    <div class="loading">読み込み中…</div>
+  </main>
+</div>
+
+<!-- Modal -->
+<div class="modal-ov" id="modal">
+  <div class="modal">
+    <div class="modal-hd">
+      <span id="modalTitle">入力</span>
+      <button class="modal-x" onclick="App.closeModal()">✕</button>
+    </div>
+    <div class="modal-bd" id="modalBody"></div>
+    <div class="modal-ft">
+      <button class="btn btn-out" onclick="App.closeModal()">キャンセル</button>
+      <button class="btn btn-pri" id="modalSaveBtn">保存</button>
+    </div>
+  </div>
+</div>
+
+<!-- PWA -->
+<div id="offline-bar">📶 オフラインです — 保存済みデータは引き続き使えます</div>
+<div id="pwa-update">
+  <span>🔄 新しいバージョンが利用可能です</span>
+  <button class="btn btn-sm" style="background:#fff;color:var(--gold);font-weight:bold;" onclick="App.applyUpdate()">今すぐ更新</button>
+</div>
+<div id="pwa-install">
+  <div class="pwa-icon">🐎</div>
+  <div class="pwa-text">
+    <strong>ホーム画面に追加</strong>
+    <span>オフラインでもすぐ起動・快適に使えます</span>
+  </div>
+  <div class="pwa-btns">
+    <button class="btn btn-pri btn-sm" onclick="App.installPWA()">追加する</button>
+    <button class="btn btn-out btn-sm" onclick="App.dismissInstall()">後で</button>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+<input type="file" id="importFile" accept=".json" style="display:none">
+
+<script>
+'use strict';
+
+// ══════════════════════════════════════════════════
+//  CONSTANTS
+// ══════════════════════════════════════════════════
+var DEFAULT_RACES = [
+  {id:'feb-s',       name:'フェブラリーステークス',          grade:'G1',    ord:1,  def:true},
+  {id:'takamatsu',   name:'高松宮記念',                      grade:'G1',    ord:2,  def:true},
+  {id:'osaka-hai',   name:'大阪杯',                          grade:'G1',    ord:3,  def:true},
+  {id:'oka-sho',     name:'桜花賞',                          grade:'G1',    ord:4,  def:true},
+  {id:'nakayama-gj', name:'中山グランドジャンプ',            grade:'J・G1', ord:5,  def:true},
+  {id:'satsuki-sho', name:'皐月賞',                          grade:'G1',    ord:6,  def:true},
+  {id:'tenno-haru',  name:'天皇賞（春）',                    grade:'G1',    ord:7,  def:true},
+  {id:'nhk-mile',    name:'NHKマイルカップ',                 grade:'G1',    ord:8,  def:true},
+  {id:'victoria',    name:'ヴィクトリアマイル',              grade:'G1',    ord:9,  def:true},
+  {id:'oaks',        name:'優駿牝馬（オークス）',            grade:'G1',    ord:10, def:true},
+  {id:'derby',       name:'東京優駿（日本ダービー）',        grade:'G1',    ord:11, def:true},
+  {id:'yasuda',      name:'安田記念',                        grade:'G1',    ord:12, def:true},
+  {id:'takarazuka',  name:'宝塚記念',                        grade:'G1',    ord:13, def:true},
+  {id:'sprinters',   name:'スプリンターズステークス',        grade:'G1',    ord:14, def:true},
+  {id:'shuka-sho',   name:'秋華賞',                          grade:'G1',    ord:15, def:true},
+  {id:'kikka-sho',   name:'菊花賞',                          grade:'G1',    ord:16, def:true},
+  {id:'tenno-aki',   name:'天皇賞（秋）',                    grade:'G1',    ord:17, def:true},
+  {id:'elizabeth',   name:'エリザベス女王杯',                grade:'G1',    ord:18, def:true},
+  {id:'mile-cs',     name:'マイルチャンピオンシップ',        grade:'G1',    ord:19, def:true},
+  {id:'jc',          name:'ジャパンカップ',                  grade:'G1',    ord:20, def:true},
+  {id:'champions-c', name:'チャンピオンズカップ',            grade:'G1',    ord:21, def:true},
+  {id:'hanshin-jf',  name:'阪神ジュベナイルフィリーズ',      grade:'G1',    ord:22, def:true},
+  {id:'asahi-hai',   name:'朝日杯フューチュリティステークス',grade:'G1',    ord:23, def:true},
+  {id:'nakayama-ds', name:'中山大障害',                      grade:'J・G1', ord:24, def:true},
+  {id:'arima',       name:'有馬記念',                        grade:'G1',    ord:25, def:true},
+  {id:'hopeful-s',   name:'ホープフルステークス',            grade:'G1',    ord:26, def:true}
+];
+
+var DEFAULT_AWARD_CATS = [
+  '年度代表馬','最優秀2歳牡馬','最優秀2歳牝馬',
+  '最優秀3歳牡馬','最優秀3歳牝馬',
+  '最優秀4歳以上牡馬','最優秀4歳以上牝馬',
+  '最優秀スプリンター','最優秀マイラー',
+  '最優秀ダートホース','最優秀障害馬','特別賞'
+];
+
+// ══════════════════════════════════════════════════
+//  DATABASE  (IndexedDB)
+// ══════════════════════════════════════════════════
+var DB = {
+  _db: null,
+  NAME: 'keibaG1v3',
+  VER: 1,
+
+  init: function() {
+    var self = this;
+    return new Promise(function(res, rej) {
+      var req = indexedDB.open(self.NAME, self.VER);
+      req.onupgradeneeded = function(e) {
+        var db = e.target.result;
+        if (!db.objectStoreNames.contains('races')) {
+          db.createObjectStore('races', {keyPath:'id'});
+        }
+        if (!db.objectStoreNames.contains('results')) {
+          var rs = db.createObjectStore('results', {keyPath:'id', autoIncrement:true});
+          rs.createIndex('raceId',      'raceId');
+          rs.createIndex('year',        'year');
+          rs.createIndex('raceId_year', ['raceId','year'], {unique:true});
+        }
+        if (!db.objectStoreNames.contains('awards')) {
+          var as = db.createObjectStore('awards', {keyPath:'id', autoIncrement:true});
+          as.createIndex('year', 'year');
+        }
+      };
+      req.onsuccess = function(e) { self._db = e.target.result; res(); };
+      req.onerror   = function()  { rej(req.error); };
+    });
+  },
+
+  _p: function(req) {
+    return new Promise(function(res, rej) {
+      req.onsuccess = function() { res(req.result); };
+      req.onerror   = function() { rej(req.error);  };
+    });
+  },
+  get: function(s, k)       { return this._p(this._db.transaction(s,'readonly').objectStore(s).get(k)); },
+  getAll: function(s)       { return this._p(this._db.transaction(s,'readonly').objectStore(s).getAll()); },
+  getByIdx: function(s,i,k) { return this._p(this._db.transaction(s,'readonly').objectStore(s).index(i).getAll(k)); },
+  put: function(s, d) {
+    return new Promise(function(res, rej) {
+      var req = this._db.transaction(s,'readwrite').objectStore(s).put(d);
+      req.onsuccess = function() { res(req.result); };
+      req.onerror   = function() { rej(req.error);  };
+    }.bind(this));
+  },
+  del: function(s, k) {
+    return new Promise(function(res, rej) {
+      var req = this._db.transaction(s,'readwrite').objectStore(s).delete(k);
+      req.onsuccess = function() { res(); };
+      req.onerror   = function() { rej(req.error); };
+    }.bind(this));
+  },
+  clear: function(s) {
+    return new Promise(function(res, rej) {
+      var req = this._db.transaction(s,'readwrite').objectStore(s).clear();
+      req.onsuccess = function() { res(); };
+      req.onerror   = function() { rej(req.error); };
+    }.bind(this));
+  },
+  exportAll: async function() {
+    return {
+      version: 3, exportedAt: new Date().toISOString(),
+      races:   await this.getAll('races'),
+      results: await this.getAll('results'),
+      awards:  await this.getAll('awards')
+    };
+  },
+  importAll: async function(data) {
+    await this.clear('races');
+    await this.clear('results');
+    await this.clear('awards');
+    for (var r of (data.races   || [])) await this.put('races',   r);
+    for (var r of (data.results || [])) await this.put('results', r);
+    for (var a of (data.awards  || [])) await this.put('awards',  a);
+  }
+};
+
+// ══════════════════════════════════════════════════
+//  STATE
+// ══════════════════════════════════════════════════
+var S = {
+  view: 'races', raceId: null, races: [],
+  raceQ: '', yearY: new Date().getFullYear(), yearQ: '', awardsQ: '',
+  editRid: null, editAid: null, modalType: 'result',
+  swReg: null, deferredPrompt: null
+};
+
+// ══════════════════════════════════════════════════
+//  HELPERS
+// ══════════════════════════════════════════════════
+function esc(s) {
+  return String(s == null ? '' : s)
+    .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+function gbadge(g) {
+  return '<span class="gbadge'+(g==='J・G1'?' jg1':'')+'">'+esc(g)+'</span>';
+}
+function gtag(g) {
+  return '<span class="gtag '+(g==='J・G1'?'jg1tag':'g1tag')+'">'+esc(g)+'</span>';
+}
+function toast(msg) {
+  var el = document.getElementById('toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(el._t);
+  el._t = setTimeout(function(){ el.classList.remove('show'); }, 2800);
+}
+function dlBlob(blob, name) {
+  var url = URL.createObjectURL(blob);
+  var a = document.createElement('a');
+  a.href = url; a.download = name; a.click();
+  setTimeout(function(){ URL.revokeObjectURL(url); }, 1000);
+}
+function fval(id)    { var el=document.getElementById(id); return el ? el.value.trim() : ''; }
+function fint(id)    { return parseInt(fval(id)) || 0; }
+
+// ══════════════════════════════════════════════════
+//  APP
+// ══════════════════════════════════════════════════
+var App = {
+
+  // ── INIT ──
+  init: async function() {
+    await DB.init();
+    var existing = await DB.getAll('races');
+    if (!existing.length) {
+      for (var r of DEFAULT_RACES) await DB.put('races', r);
+    }
+    await this._loadRaces();
+    this.showView('races');
+    document.getElementById('hamburgerBtn').addEventListener('click', function(){ App.openSidebar(); });
+    document.getElementById('importFile').addEventListener('change', function(e){ App._handleImport(e); });
+    this._initPWA();
+  },
+
+  _loadRaces: async function() {
+    S.races = await DB.getAll('races');
+    S.races.sort(function(a,b){ return (a.ord||0)-(b.ord||0); });
+    if (!S.raceId && S.races.length) S.raceId = S.races[0].id;
+  },
+
+  // ── SIDEBAR ──
+  openSidebar:  function() { document.getElementById('sidebar').classList.add('open');    document.getElementById('sbOverlay').classList.add('show'); },
+  closeSidebar: function() { document.getElementById('sidebar').classList.remove('open'); document.getElementById('sbOverlay').classList.remove('show'); },
+
+  // ── VIEW ──
+  showView: function(v) {
+    S.view = v;
+    ['races','year','awards'].forEach(function(n){
+      document.getElementById('nav-'+n).classList.toggle('active', n===v);
+    });
+    document.getElementById('sidebar').style.display = v==='races' ? '' : 'none';
+    this.closeSidebar();
+    if (v==='races')  this._renderRace();
+    if (v==='year')   this._renderYear();
+    if (v==='awards') this._renderAwards();
+  },
+
+  // ══════════════════════════════════════════════════
+  //  RACE LIST
+  // ══════════════════════════════════════════════════
+  _renderRaceList: function() {
+    document.getElementById('raceList').innerHTML = S.races.map(function(r){
+      return '<div class="race-item'+(r.id===S.raceId?' active':'')
+        +'" onclick="App._selRace(\''+r.id+'\')">'
+        +'<span class="ri-name">'+esc(r.name)+'</span>'+gbadge(r.grade)+'</div>';
+    }).join('');
+  },
+  _selRace: function(id) { S.raceId=id; S.raceQ=''; this._renderRaceList(); this._renderRace(); this.closeSidebar(); },
+
+  // ══════════════════════════════════════════════════
+  //  RACE VIEW
+  // ══════════════════════════════════════════════════
+  _renderRace: async function() {
+    this._renderRaceList();
+    var mc = document.getElementById('mainContent');
+    if (!S.raceId) { mc.innerHTML='<div class="empty">左のリストからレースを選択してください</div>'; return; }
+    var race = S.races.find(function(r){ return r.id===S.raceId; });
+    if (!race) return;
+
+    var results = await DB.getByIdx('results','raceId',S.raceId);
+    results.sort(function(a,b){ return b.year-a.year; });
+
+    var q = S.raceQ.toLowerCase();
+    var filtered = q ? results.filter(function(r){
+      return String(r.year).includes(q)
+        || (r.place1 && r.place1.name  || '').toLowerCase().includes(q)
+        || (r.place2 && r.place2.name  || '').toLowerCase().includes(q)
+        || (r.place3 && r.place3.name  || '').toLowerCase().includes(q)
+        || (r.place1 && r.place1.jockey|| '').toLowerCase().includes(q)
+        || (r.place2 && r.place2.jockey|| '').toLowerCase().includes(q)
+        || (r.place3 && r.place3.jockey|| '').toLowerCase().includes(q);
+    }) : results;
+
+    var maxY = results.length ? results[0].year : new Date().getFullYear();
+    var past10 = results.filter(function(r){ return r.year >= maxY-9; });
+
+    mc.innerHTML =
+      '<div class="pg-title">'
+        +'<div><h2>'+esc(race.name)+'</h2>'+gtag(race.grade)+'</div>'
+        +'<div class="pg-btns">'
+          +'<button class="btn btn-pri" onclick="App.openResultForm()">＋結果を入力</button>'
+          +'<button class="btn btn-out btn-sm" onclick="App.exportCSV()">CSV出力</button>'
+          +'<button class="btn btn-out btn-sm" onclick="App.addRaceDialog()">レース追加</button>'
+          +(!race.def ? '<button class="btn btn-red btn-sm" onclick="App._delRace(\''+race.id+'\')">このレース削除</button>' : '')
+        +'</div></div>'
+      +'<div class="search-bar"><input type="text" placeholder="年度・馬名・騎手名で検索…" value="'+esc(S.raceQ)+'" oninput="S.raceQ=this.value;App._renderRace()"></div>'
+
+      // Past 10
+      +'<div class="card"><div class="card-head">📊 過去10年一覧（'+past10.length+'年分）</div>'
+      +'<div class="card-flush"><div class="tbl-w">'
+      +(past10.length===0 ? '<div class="empty">データなし</div>' :
+        '<table><thead><tr>'
+        +'<th>年度</th><th>頭数</th><th>1着</th><th>2着</th><th>3着</th><th>1着騎手</th><th>人気</th><th>タイム</th>'
+        +'</tr></thead><tbody>'
+        +past10.map(function(r){
+          return '<tr>'
+            +'<td>'+r.year+'</td>'
+            +'<td>'+(r.horsesCount||'-')+'</td>'
+            +'<td class="tb">'+ esc((r.place1&&r.place1.name)||'-')+'</td>'
+            +'<td>'+esc((r.place2&&r.place2.name)||'-')+'</td>'
+            +'<td>'+esc((r.place3&&r.place3.name)||'-')+'</td>'
+            +'<td>'+esc((r.place1&&r.place1.jockey)||'-')+'</td>'
+            +'<td>'+(r.place1&&r.place1.popularity ? r.place1.popularity+'番人気' : '-')+'</td>'
+            +'<td>'+esc((r.place1&&r.place1.timeOrMargin)||'-')+'</td>'
+            +'</tr>';
+        }).join('')
+        +'</tbody></table>'
+      )+'</div></div></div>'
+
+      // All years
+      +'<div class="card"><div class="card-head">📋 全年度一覧<span style="font-size:11px;opacity:.8;margin-left:8px;">'+filtered.length+'年分</span></div>'
+      +'<div class="card-flush"><div class="tbl-w">'
+      +(filtered.length===0 ? '<div class="empty">データなし</div>' :
+        '<table><thead><tr>'
+        +'<th>年度</th><th>頭数</th><th>着</th><th>馬番</th><th>馬名</th><th>性齢</th>'
+        +'<th>騎手</th><th>斤量</th><th>タイム/着差</th><th>人気</th><th>前走</th><th>操作</th>'
+        +'</tr></thead><tbody>'
+        +this._resultRows(filtered)
+        +'</tbody></table>'
+      )+'</div></div></div>';
+  },
+
+  _resultRows: function(results) {
+    var html = '';
+    results.forEach(function(r){
+      var places = [
+        ['1着', r.place1, 'r1'],
+        ['2着', r.place2, 'r2'],
+        ['3着', r.place3, 'r3']
+      ].filter(function(p){ return p[1] && p[1].name; });
+      if (!places.length) return;
+      var rs = places.length;
+      places.forEach(function(p, i){
+        var rank=p[0], d=p[1], cls=p[2];
+        html += '<tr class="'+cls+'">';
+        if (i===0) html += '<td rowspan="'+rs+'">'+r.year+'</td><td rowspan="'+rs+'">'+(r.horsesCount||'-')+'</td>';
+        html +=
+          '<td>'+rank+'</td>'
+          +'<td>'+esc(d.number||'-')+'</td>'
+          +'<td class="tb tl">'+esc(d.name||'-')+'</td>'
+          +'<td>'+esc(d.sexAge||'-')+'</td>'
+          +'<td>'+esc(d.jockey||'-')+'</td>'
+          +'<td>'+esc(d.weight||'-')+'</td>'
+          +'<td>'+esc(d.timeOrMargin||'-')+'</td>'
+          +'<td>'+esc(d.popularity||'-')+'</td>'
+          +'<td class="tl tw">'+esc(d.previousRace||'-')+'</td>';
+        if (i===0) html += '<td rowspan="'+rs+'" class="tn">'
+          +'<button class="btn btn-xs btn-out" onclick="App.editResult('+r.id+')">編集</button> '
+          +'<button class="btn btn-xs btn-red" onclick="App._delResult('+r.id+')">削除</button>'
+          +'</td>';
+        html += '</tr>';
+      });
+    });
+    return html;
+  },
+
+  // ══════════════════════════════════════════════════
+  //  RESULT FORM
+  // ══════════════════════════════════════════════════
+  openResultForm: function() {
+    S.editRid = null; S.modalType = 'result';
+    var race = S.races.find(function(r){ return r.id===S.raceId; });
+    document.getElementById('modalTitle').textContent = '結果を入力 — '+(race?race.name:'');
+    document.getElementById('modalSaveBtn').onclick = function(){ App.saveResult(); };
+    this._fillResultForm({});
+    document.getElementById('modal').classList.add('show');
+  },
+
+  editResult: async function(id) {
+    var rec = await DB.get('results', id);
+    S.editRid = id; S.modalType = 'result';
+    var race = S.races.find(function(r){ return r.id===S.raceId; });
+    document.getElementById('modalTitle').textContent = '結果を編集 — '+(race?race.name:'');
+    document.getElementById('modalSaveBtn').onclick = function(){ App.saveResult(); };
+    this._fillResultForm(rec);
+    document.getElementById('modal').classList.add('show');
+  },
+
+  _fillResultForm: function(r) {
+    var p1=r.place1||{}, p2=r.place2||{}, p3=r.place3||{};
+    document.getElementById('modalBody').innerHTML =
+      '<div class="f-row">'
+        +'<div class="f-grp"><label>年度 ＊</label><input id="f-yr" type="number" min="1970" max="2100" value="'+(r.year||new Date().getFullYear())+'" style="width:90px"></div>'
+        +'<div class="f-grp"><label>頭数</label><input id="f-hn" type="number" min="1" max="30" value="'+(r.horsesCount||'')+'" placeholder="18" style="width:72px"></div>'
+      +'</div>'
+      +this._placeFields('p1',p1,true, '🥇 1着')
+      +this._placeFields('p2',p2,false,'🥈 2着')
+      +this._placeFields('p3',p3,false,'🥉 3着');
+  },
+
+  _placeFields: function(px, d, isFirst, label) {
+    var n = px.slice(1);
+    return '<div class="place-sec p'+n+'">'
+      +'<div class="place-hd">'+label+'</div>'
+      +'<div class="f-row">'
+        +'<div class="f-grp"><label>馬番</label><input id="'+px+'-no" type="text" value="'+esc(d.number||'')+'" placeholder="1" style="width:60px"></div>'
+        +'<div class="f-grp" style="flex:2"><label>馬名'+(isFirst?' ＊':'')+'</label><input id="'+px+'-nm" type="text" value="'+esc(d.name||'')+'" placeholder="馬名"></div>'
+        +'<div class="f-grp"><label>性齢</label><input id="'+px+'-sa" type="text" value="'+esc(d.sexAge||'')+'" placeholder="牡4" style="width:72px"></div>'
+      +'</div>'
+      +'<div class="f-row">'
+        +'<div class="f-grp" style="flex:2"><label>騎手名</label><input id="'+px+'-jk" type="text" value="'+esc(d.jockey||'')+'" placeholder="騎手名"></div>'
+        +'<div class="f-grp"><label>斤量</label><input id="'+px+'-wt" type="text" value="'+esc(d.weight||'')+'" placeholder="57.0" style="width:70px"></div>'
+        +'<div class="f-grp"><label>人気</label><input id="'+px+'-pp" type="number" min="1" value="'+esc(d.popularity||'')+'" placeholder="1" style="width:60px"></div>'
+      +'</div>'
+      +'<div class="f-row">'
+        +'<div class="f-grp" style="flex:1"><label>'+(isFirst?'タイム（例：1.35.6）':'着差（例：クビ、1 1/2）')+'</label>'
+          +'<input id="'+px+'-tm" type="text" value="'+esc(d.timeOrMargin||'')+'" placeholder="'+(isFirst?'1.35.6':'クビ')+'"></div>'
+        +'<div class="f-grp" style="flex:1.5"><label>前走結果（例：皐月賞 2着）</label>'
+          +'<input id="'+px+'-pv" type="text" value="'+esc(d.previousRace||'')+'" placeholder="前走 着順"></div>'
+      +'</div>'
+      +'</div>';
+  },
+
+  _getPD: function(px) {
+    return {
+      number:       fval(px+'-no'),
+      name:         fval(px+'-nm'),
+      sexAge:       fval(px+'-sa'),
+      jockey:       fval(px+'-jk'),
+      weight:       fval(px+'-wt'),
+      popularity:   fval(px+'-pp'),
+      timeOrMargin: fval(px+'-tm'),
+      previousRace: fval(px+'-pv')
+    };
+  },
+
+  saveResult: async function() {
+    var yr = fint('f-yr');
+    if (yr<1970||yr>2100) { toast('年度は1970〜2100で入力してください'); return; }
+    var p1 = this._getPD('p1');
+    if (!p1.name) { toast('1着の馬名は必須です'); return; }
+    var rec = {
+      raceId: S.raceId, year: yr,
+      horsesCount: fint('f-hn')||null,
+      place1: p1, place2: this._getPD('p2'), place3: this._getPD('p3')
+    };
+    if (S.editRid) rec.id = S.editRid;
+    try {
+      await DB.put('results', rec);
+      this.closeModal();
+      toast(S.editRid ? '✅ 更新しました' : '✅ 保存しました');
+      await this._renderRace();
+    } catch(e) {
+      if (e.name==='ConstraintError') toast('⚠ その年度のデータは既に登録されています');
+      else toast('エラー: '+e.message);
+    }
+  },
+
+  _delResult: async function(id) {
+    if (!confirm('この結果を削除しますか？')) return;
+    await DB.del('results', id);
+    toast('削除しました');
+    await this._renderRace();
+  },
+
+  // ══════════════════════════════════════════════════
+  //  RACE MANAGEMENT
+  // ══════════════════════════════════════════════════
+  addRaceDialog: async function() {
+    var name = prompt('追加するレース名を入力してください:');
+    if (!name || !name.trim()) return;
+    var grade = prompt('グレードを入力（G1 または J・G1）:', 'G1');
+    if (!grade || ['G1','J・G1'].indexOf(grade.trim())<0) { toast('グレードは G1 または J・G1 を入力してください'); return; }
+    var maxOrd = Math.max.apply(null, [0].concat(S.races.map(function(r){ return r.ord||0; })));
+    var id = 'custom-'+Date.now();
+    await DB.put('races', {id:id, name:name.trim(), grade:grade.trim(), ord:maxOrd+1, def:false});
+    await this._loadRaces();
+    S.raceId = id;
+    this._renderRace();
+    toast('✅ レースを追加しました');
+  },
+
+  _delRace: async function(id) {
+    var race = S.races.find(function(r){ return r.id===id; });
+    if (!confirm('「'+(race?race.name:id)+'」とすべての記録を削除しますか？')) return;
+    var rs = await DB.getByIdx('results','raceId',id);
+    for (var r of rs) await DB.del('results', r.id);
+    await DB.del('races', id);
+    await this._loadRaces();
+    S.raceId = S.races.length ? S.races[0].id : null;
+    this._renderRace();
+    toast('削除しました');
+  },
+
+  // ══════════════════════════════════════════════════
+  //  YEAR VIEW
+  // ══════════════════════════════════════════════════
+  _renderYear: async function() {
+    var mc = document.getElementById('mainContent');
+    var y  = S.yearY;
+    var allR = await DB.getAll('results');
+    var rMap = {};
+    allR.filter(function(r){ return r.year===y; }).forEach(function(r){ rMap[r.raceId]=r; });
+    var allA  = await DB.getAll('awards');
+    var yAw   = allA.filter(function(a){ return a.year===y; });
+    var q = S.yearQ.toLowerCase();
+
+    var filtRaces = S.races.filter(function(race){
+      if (!q) return true;
+      var r = rMap[race.id];
+      return race.name.includes(q)
+        ||(r&&r.place1&&(r.place1.name||'').includes(q))
+        ||(r&&r.place2&&(r.place2.name||'').includes(q))
+        ||(r&&r.place3&&(r.place3.name||'').includes(q));
+    });
+    var filtAw = yAw.filter(function(a){
+      return !q || a.category.includes(q) || a.horseName.includes(q) || (a.trainer||'').includes(q);
+    });
+
+    mc.innerHTML =
+      '<div class="yr-sel">'
+        +'<button class="btn btn-out btn-sm" onclick="S.yearY--;App._renderYear()">◀</button>'
+        +'<input type="number" value="'+y+'" min="1970" max="2100" onchange="S.yearY=parseInt(this.value)||'+y+';App._renderYear()">'
+        +'<button class="btn btn-out btn-sm" onclick="S.yearY++;App._renderYear()">▶</button>'
+        +'<span class="yr-label">'+y+'年</span>'
+      +'</div>'
+      +'<div class="search-bar"><input type="text" placeholder="レース名・馬名・表彰部門で検索…" value="'+esc(S.yearQ)+'" oninput="S.yearQ=this.value;App._renderYear()"></div>'
+
+      // G1 races
+      +'<div class="card"><div class="card-head">🏆 '+y+'年 G1レース一覧</div><div class="card-flush"><div class="tbl-w">'
+      +'<table><thead><tr><th>レース名</th><th>グレード</th><th>頭数</th><th>1着</th><th>2着</th><th>3着</th></tr></thead><tbody>'
+      +filtRaces.map(function(race){
+        var r = rMap[race.id];
+        return '<tr>'
+          +'<td class="tl"><button class="lnk" onclick="App._gotoRace(\''+race.id+'\')">'+esc(race.name)+'</button></td>'
+          +'<td>'+gtag(race.grade)+'</td>'
+          +'<td>'+(r&&r.horsesCount!=null?r.horsesCount:'-')+'</td>'
+          +'<td class="tb">'+esc(r&&r.place1?r.place1.name||'-':'-')+'</td>'
+          +'<td>'+esc(r&&r.place2?r.place2.name||'-':'-')+'</td>'
+          +'<td>'+esc(r&&r.place3?r.place3.name||'-':'-')+'</td>'
+          +'</tr>';
+      }).join('')
+      +'</tbody></table></div></div></div>'
+
+      // Awards
+      +'<div class="card">'
+        +'<div class="card-head">🏅 '+y+'年 年間表彰'
+          +'<button class="btn btn-gh btn-xs" onclick="App.openAwardForm(null,'+y+')">＋追加</button>'
+        +'</div>'
+        +'<div class="card-flush">'
+        +(filtAw.length===0 ? '<div class="empty">表彰データなし</div>' :
+          '<div class="tbl-w"><table><thead><tr>'
+          +'<th>部門</th><th>馬名</th><th>性齢</th><th>調教師・所属</th><th>主な国内成績</th><th>操作</th>'
+          +'</tr></thead><tbody>'
+          +filtAw.map(function(a){
+            return '<tr>'
+              +'<td class="tb">'+esc(a.category)+'</td>'
+              +'<td>'+esc(a.horseName)+'</td>'
+              +'<td>'+esc(a.sexAge||'-')+'</td>'
+              +'<td>'+esc(a.trainer||'-')+'</td>'
+              +'<td class="tl tw">'+esc(a.mainResults||'-')+'</td>'
+              +'<td class="tn">'
+                +'<button class="btn btn-xs btn-out" onclick="App.editAward('+a.id+')">編集</button> '
+                +'<button class="btn btn-xs btn-red" onclick="App._delAward('+a.id+')">削除</button>'
+              +'</td></tr>';
+          }).join('')
+          +'</tbody></table></div>'
+        )+'</div></div>';
+  },
+
+  _gotoRace: function(id) { S.raceId=id; this.showView('races'); },
+
+  // ══════════════════════════════════════════════════
+  //  AWARDS VIEW
+  // ══════════════════════════════════════════════════
+  _renderAwards: async function() {
+    var mc = document.getElementById('mainContent');
+    var awards = await DB.getAll('awards');
+    awards.sort(function(a,b){
+      if (b.year!==a.year) return b.year-a.year;
+      var ai=DEFAULT_AWARD_CATS.indexOf(a.category), bi=DEFAULT_AWARD_CATS.indexOf(b.category);
+      return (ai<0?99:ai)-(bi<0?99:bi);
+    });
+    var q = S.awardsQ.toLowerCase();
+    var filtered = q ? awards.filter(function(a){
+      return String(a.year).includes(q)||a.category.toLowerCase().includes(q)
+        ||a.horseName.toLowerCase().includes(q)||(a.trainer||'').toLowerCase().includes(q);
+    }) : awards;
+
+    mc.innerHTML =
+      '<div class="pg-title"><h2>🏅 表彰馬一覧</h2>'
+        +'<button class="btn btn-pri" onclick="App.openAwardForm()">＋表彰を入力</button></div>'
+      +'<div class="search-bar"><input type="text" placeholder="年度・部門・馬名で検索…" value="'+esc(S.awardsQ)+'" oninput="S.awardsQ=this.value;App._renderAwards()"></div>'
+      +'<div class="card"><div class="card-head">全表彰一覧<span style="font-size:11px;opacity:.8;margin-left:8px;">'+filtered.length+'件</span></div>'
+      +'<div class="card-flush">'
+      +(filtered.length===0 ? '<div class="empty">データなし</div>' :
+        '<div class="tbl-w"><table><thead><tr>'
+        +'<th>年度</th><th>部門</th><th>馬名</th><th>性齢</th><th>調教師・所属</th><th>主な国内成績</th><th>操作</th>'
+        +'</tr></thead><tbody>'
+        +filtered.map(function(a){
+          return '<tr>'
+            +'<td>'+a.year+'</td><td class="tb">'+esc(a.category)+'</td>'
+            +'<td>'+esc(a.horseName)+'</td><td>'+esc(a.sexAge||'-')+'</td>'
+            +'<td>'+esc(a.trainer||'-')+'</td>'
+            +'<td class="tl tw">'+esc(a.mainResults||'-')+'</td>'
+            +'<td class="tn">'
+              +'<button class="btn btn-xs btn-out" onclick="App.editAward('+a.id+')">編集</button> '
+              +'<button class="btn btn-xs btn-red" onclick="App._delAward('+a.id+')">削除</button>'
+            +'</td></tr>';
+        }).join('')
+        +'</tbody></table></div>'
+      )+'</div></div>';
+  },
+
+  // ══════════════════════════════════════════════════
+  //  AWARD FORM
+  // ══════════════════════════════════════════════════
+  openAwardForm: function(awardId, presetYear) {
+    S.editAid = awardId||null; S.modalType = 'award';
+    document.getElementById('modalTitle').textContent = awardId ? '表彰を編集' : '表彰を入力';
+    document.getElementById('modalSaveBtn').onclick = function(){ App.saveAward(); };
+    if (awardId) {
+      DB.get('awards', awardId).then(function(a){ App._fillAwardForm(a); document.getElementById('modal').classList.add('show'); });
+    } else {
+      this._fillAwardForm({year: presetYear||new Date().getFullYear()});
+      document.getElementById('modal').classList.add('show');
+    }
+  },
+
+  editAward: function(id) { this.openAwardForm(id); },
+
+  _fillAwardForm: function(a) {
+    a = a||{};
+    var isCustom = a.category && DEFAULT_AWARD_CATS.indexOf(a.category)<0;
+    var opts = DEFAULT_AWARD_CATS.map(function(c){
+      return '<option value="'+esc(c)+'"'+(a.category===c?' selected':'')+'>'+esc(c)+'</option>';
+    }).join('')+'<option value="__other__"'+(isCustom?' selected':'')+'>その他（直接入力）</option>';
+
+    document.getElementById('modalBody').innerHTML =
+      '<div class="f-row">'
+        +'<div class="f-grp"><label>年度 ＊</label><input id="aw-yr" type="number" min="1970" max="2100" value="'+(a.year||new Date().getFullYear())+'" style="width:90px"></div>'
+        +'<div class="f-grp" style="flex:2"><label>部門 ＊</label>'
+          +'<select id="aw-cat" onchange="document.getElementById(\'aw-cc\').style.display=this.value===\'__other__\'?\'flex\':\'none\'">'+opts+'</select>'
+        +'</div>'
+      +'</div>'
+      +'<div id="aw-cc" class="f-grp" style="display:'+(isCustom?'flex':'none')+';flex-direction:column;margin-bottom:8px">'
+        +'<label>部門名（直接入力）</label>'
+        +'<input id="aw-cc-txt" type="text" value="'+(isCustom?esc(a.category):'')+'" placeholder="部門名を入力">'
+      +'</div>'
+      +'<div class="f-row">'
+        +'<div class="f-grp" style="flex:2"><label>馬名 ＊</label><input id="aw-nm" type="text" value="'+esc(a.horseName||'')+'" placeholder="馬名"></div>'
+        +'<div class="f-grp"><label>性齢</label><input id="aw-sa" type="text" value="'+esc(a.sexAge||'')+'" placeholder="牡4" style="width:80px"></div>'
+      +'</div>'
+      +'<div class="f-grp" style="margin-bottom:8px"><label>調教師・所属</label><input id="aw-tr" type="text" value="'+esc(a.trainer||'')+'" placeholder="例：栗田博憲（栗東）"></div>'
+      +'<div class="f-grp"><label>主な国内成績</label><textarea id="aw-rs" rows="3" style="width:100%;resize:vertical">'+esc(a.mainResults||'')+'</textarea></div>';
+  },
+
+  saveAward: async function() {
+    var yr = fint('aw-yr');
+    if (yr<1970||yr>2100) { toast('年度は1970〜2100で入力してください'); return; }
+    var cat = fval('aw-cat');
+    if (cat==='__other__') cat = fval('aw-cc-txt');
+    if (!cat) { toast('部門を選択または入力してください'); return; }
+    var nm = fval('aw-nm');
+    if (!nm) { toast('馬名は必須です'); return; }
+    var award = {
+      year:yr, category:cat, horseName:nm,
+      sexAge:fval('aw-sa'), trainer:fval('aw-tr'),
+      mainResults:(document.getElementById('aw-rs')||{}).value||''
+    };
+    if (S.editAid) award.id = S.editAid;
+    await DB.put('awards', award);
+    this.closeModal();
+    toast(S.editAid ? '✅ 更新しました' : '✅ 保存しました');
+    if (S.view==='awards') await this._renderAwards();
+    if (S.view==='year')   await this._renderYear();
+  },
+
+  _delAward: async function(id) {
+    if (!confirm('この表彰データを削除しますか？')) return;
+    await DB.del('awards', id);
+    toast('削除しました');
+    if (S.view==='awards') await this._renderAwards();
+    if (S.view==='year')   await this._renderYear();
+  },
+
+  // ══════════════════════════════════════════════════
+  //  MODAL
+  // ══════════════════════════════════════════════════
+  closeModal: function() {
+    document.getElementById('modal').classList.remove('show');
+    S.editRid = null; S.editAid = null;
+  },
+
+  // ══════════════════════════════════════════════════
+  //  CSV
+  // ══════════════════════════════════════════════════
+  exportCSV: async function() {
+    var race    = S.races.find(function(r){ return r.id===S.raceId; });
+    var results = await DB.getByIdx('results','raceId',S.raceId);
+    results.sort(function(a,b){ return b.year-a.year; });
+    var rows = [['年度','レース名','頭数','着順','馬番','馬名','性齢','騎手','斤量','タイム/着差','人気','前走結果']];
+    results.forEach(function(r){
+      [[1,r.place1],[2,r.place2],[3,r.place3]].forEach(function(pp){
+        var rank=pp[0], p=pp[1];
+        if (p&&p.name) rows.push([r.year,race.name,r.horsesCount||'',rank+'着',p.number||'',p.name,p.sexAge||'',p.jockey||'',p.weight||'',p.timeOrMargin||'',p.popularity||'',p.previousRace||'']);
+      });
+    });
+    var csv = rows.map(function(r){ return r.map(function(c){ return '"'+String(c).replace(/"/g,'""')+'"'; }).join(','); }).join('\r\n');
+    dlBlob(new Blob(['﻿'+csv],{type:'text/csv;charset=utf-8'}), (race?race.name:'race')+'_export.csv');
+    toast('📥 CSVをダウンロードしました');
+  },
+
+  // ══════════════════════════════════════════════════
+  //  JSON BACKUP / RESTORE
+  // ══════════════════════════════════════════════════
+  exportJSON: async function() {
+    var data = await DB.exportAll();
+    var blob = new Blob([JSON.stringify(data,null,2)],{type:'application/json'});
+    dlBlob(blob, 'keiba_g1_backup_'+new Date().toISOString().slice(0,10)+'.json');
+    toast('💾 バックアップをダウンロードしました');
+  },
+  importJSON: function() { document.getElementById('importFile').click(); },
+  _handleImport: async function(e) {
+    var file = e.target.files[0]; e.target.value='';
+    if (!file) return;
+    if (!confirm('現在のデータをすべて上書きします。よろしいですか？\n（この操作は元に戻せません）')) return;
+    try {
+      var text = await file.text();
+      var data = JSON.parse(text);
+      if (!Array.isArray(data.races)) throw new Error('races データが見つかりません');
+      await DB.importAll(data);
+      await this._loadRaces();
+      this.showView('races');
+      toast('✅ インポートが完了しました');
+    } catch(err) { toast('⚠ インポートエラー: '+err.message); }
+  },
+
+  // ══════════════════════════════════════════════════
+  //  PWA
+  // ══════════════════════════════════════════════════
+  _initPWA: function() {
+    // Service Worker
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('sw.js').then(function(reg){
+        S.swReg = reg;
+        // Update available?
+        if (reg.waiting) { document.getElementById('pwa-update').classList.add('show'); }
+        reg.addEventListener('updatefound', function(){
+          var nw = reg.installing;
+          if (!nw) return;
+          nw.addEventListener('statechange', function(){
+            if (nw.state==='installed' && navigator.serviceWorker.controller) {
+              document.getElementById('pwa-update').classList.add('show');
+            }
+          });
+        });
+      }).catch(function(){
+        // SW not supported (e.g. file:// protocol) — app still works fine
+      });
+      // Reload when new SW takes control
+      var refreshing = false;
+      navigator.serviceWorker.addEventListener('controllerchange', function(){
+        if (!refreshing) { refreshing=true; location.reload(); }
+      });
+    }
+
+    // Install prompt (Chrome/Edge Android)
+    window.addEventListener('beforeinstallprompt', function(e){
+      e.preventDefault();
+      S.deferredPrompt = e;
+      setTimeout(function(){
+        if (S.deferredPrompt) document.getElementById('pwa-install').classList.add('show');
+      }, 3000);
+    });
+    window.addEventListener('appinstalled', function(){
+      document.getElementById('pwa-install').classList.remove('show');
+      S.deferredPrompt = null;
+      toast('✅ ホーム画面に追加しました！');
+    });
+
+    // Offline / Online
+    window.addEventListener('offline', function(){
+      document.body.classList.add('offline');
+      toast('📶 オフラインです（データは保存されています）');
+    });
+    window.addEventListener('online', function(){
+      document.body.classList.remove('offline');
+      toast('✅ オンラインに戻りました');
+    });
+    if (!navigator.onLine) document.body.classList.add('offline');
+
+    // iOS: show install hint button
+    var isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent);
+    var isStandalone = window.navigator.standalone;
+    if (isIOS && !isStandalone) {
+      var btn = document.createElement('button');
+      btn.className = 'btn btn-gh btn-sm';
+      btn.title = 'ホーム画面に追加';
+      btn.textContent = '📲';
+      btn.onclick = function(){ App.installPWA(); };
+      document.querySelector('.h-btns').prepend(btn);
+    }
+  },
+
+  installPWA: async function() {
+    if (!S.deferredPrompt) {
+      alert('ホーム画面への追加手順（Safari）:\n\n① 画面下部の「共有」ボタン（□↑）をタップ\n② 「ホーム画面に追加」を選択\n③「追加」をタップ');
+      return;
+    }
+    S.deferredPrompt.prompt();
+    var result = await S.deferredPrompt.userChoice;
+    S.deferredPrompt = null;
+    document.getElementById('pwa-install').classList.remove('show');
+    if (result.outcome==='accepted') toast('✅ インストールしました！');
+  },
+
+  dismissInstall: function() {
+    document.getElementById('pwa-install').classList.remove('show');
+  },
+
+  applyUpdate: function() {
+    if (S.swReg && S.swReg.waiting) {
+      S.swReg.waiting.postMessage({type:'SKIP_WAITING'});
+    } else {
+      location.reload();
+    }
+  }
+};
+
+// ══════════════════════════════════════════════════
+//  BOOT
+// ══════════════════════════════════════════════════
+App.init().catch(function(err){
+  document.getElementById('mainContent').innerHTML =
+    '<div class="empty" style="color:#9b2226;padding:40px">'
+    +'<p style="font-size:16px;margin-bottom:8px">⚠ 初期化エラー</p>'
+    +'<p>'+esc(err.message)+'</p>'
+    +'<p style="margin-top:12px;font-size:12px">'
+    +'IndexedDBが使用できる環境（https:// または localhost）でお開きください。<br>'
+    +'ローカルファイルとして開く場合はブラウザのセキュリティ設定をご確認ください。'
+    +'</p></div>';
+  console.error(err);
+});
+</script>
+</body>
+</html>
